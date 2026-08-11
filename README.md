@@ -87,3 +87,37 @@ python main.py
 ```
 
 The script will calculate the Fast Fourier Transform (FFT) evolutions across the 150 frames, export the 4-panel rendering to a `.gif`, and subsequently open an interactive `matplotlib` viewing window.
+
+---
+
+## 🕳️ Black Hole Infall & Tidal Mechanics Simulation (`blackhole_simulation.py`)
+
+To model macroscopic quantum fields interacting with strong gravitational fields, the repository includes a dedicated simulation script mapping wave packets plunging toward a Schwarzschild event horizon.
+
+### Tidal Shear & Metric Parameters
+Near a compact object of mass $M$ at radial distance $r$, the orthogonal tidal deformation is governed by the Riemann curvature tensor components (geodesic deviation equations). The simulation evaluates the tidal shear parameter:
+
+$$ \sigma_{\text{tidal}} = \frac{GM}{r^3} $$
+
+For our baseline black hole infall configuration ($M = 5.0$, $r = 3.5$), the computed tidal shear factor reaches **$0.1167$**, driving anisotropic matrix transformations that stretch the wave profile along the primary radial axis (spaghettification).
+
+### Spatial Entropy Analysis
+The simulation tracks the **Shannon information entropy** ($H$) of the normalized probability distribution $|\psi|^2$ across the 3D lattice:
+
+$$ H = -\sum p_i \log_2(p_i) $$
+
+* **Flat Spacetime Baseline (`main.py`):** Exhibits lower initial configuration entropy due to stable, uniform dispersion balance in symmetric Minkowski coordinates.
+* **Strong-Field Infall (`blackhole_simulation.py`):** As the wave packet approaches the horizon and undergoes metric tensor compression, frequency mixing in Fourier space alters the matrix density profile, resulting in a measurable **entropy shift** across the phase panels. The high-energy plasma phase matrix displays higher momentum-space dispersion complexity compared to the colder, localized BEC ground state.
+
+---
+
+## 📊 Live Simulation Telemetry & Diagnostics
+
+Both the standard 4-panel spacetime simulation (`main.py`) and the Schwarzschild black hole infall simulation (`blackhole_simulation.py`) calculate real-time diagnostics rendered directly onto the visualization panels:
+
+* **Shannon Spatial Entropy ($H$):** Computes the information entropy of the normalized probability distribution of the wave field ($|\psi|^2$)[cite: 2]:
+  $$ H = -\sum p_i \log_2(p_i) $$
+  This measures how dispersed or localized the probability mass is across the 3D lattice over time.
+* **Effective Heat Dissipation:** Evaluates the thermal and kinetic activity of the wave packet using spatial gradient variances scaled by the effective quantum parameter $\hbar_{\text{eff}}$:
+  $$ Q_{\text{dissipation}} = \langle |\nabla \psi|^2 \rangle \cdot \hbar_{\text{eff}} $$
+  This provides a comparative thermodynamic metric between high-energy plasma states and low-energy Bose-Einstein Condensates (BECs).

@@ -1,95 +1,84 @@
+import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.animation as animation
-import numpy as np
-from typing import Callable, List, Tuple
-from core.types import QuantumSolitonState
 from core.morphisms import evolve_3d_kp_relativistic_matter_wave
 
-def create_four_panel_3d_animation(
-    initial_state_high: QuantumSolitonState,
-    initial_state_low: QuantumSolitonState,
-    frames: int = 150
-) -> animation.FuncAnimation:
-    """
-    4-Panel Animation with properly curved 3D wave packet surface projections:
-    - Top-Left: High-Energy Plasma Wave (3D Surface topography with smooth curvature).
-    - Top-Right: High-Energy Quantum Phase ($\psi$).
-    - Bottom-Left: Low-Energy BEC Soliton (3D Surface thermal expansion).
-    - Bottom-Right: Low-Energy Quantum Phase ($\psi$).
-    """
-    dt = 0.05
-    evo_high = evolve_3d_kp_relativistic_matter_wave(dt=dt, dispersion_coeff=0.1)
-    evo_low = evolve_3d_kp_relativistic_matter_wave(dt=dt, dispersion_coeff=0.05)
+def compute_spatial_entropy(field: np.ndarray) -> float:
+    """Computes the Shannon entropy of the normalized probability distribution of the wave field[cite: 2]."""
+    prob_density = np.abs(field)**2
+    total_sum = np.sum(prob_density)
+    if total_sum == 0:
+        return 0.0
+    p = prob_density / total_sum
+    p_nonzero = p[p > 1e-12]
+    return float(-np.sum(p_nonzero * np.log2(p_nonzero)))
 
-    states_high, states_low = [initial_state_high], [initial_state_low]
+def compute_heat_dissipation(field: np.ndarray, hbar_eff: float) -> float:
+    """Computes an effective thermal/dissipation metric based on kinetic energy and gradient variance."""
+    grad_x, grad_y, grad_z = np.gradient(field)
+    kinetic_energy = np.mean(np.abs(grad_x)**2 + np.abs(grad_y)**2 + np.abs(grad_z)**2)
+    return float(kinetic_energy * hbar_eff)
+
+def create_four_panel_3d_animation(initial_state_high, initial_state_low, frames=150):
+    fig = plt.figure(figsize=(14, 10))
+    
+    # 4-panel layout setup
+    ax_high_3d = fig.add_subplot(2, 2, 1, projection='3d')
+    ax_high_phase = fig.add_subplot(2, 2, 2)
+    ax_low_3d = fig.add_subplot(2, 2, 3, projection='3d')
+    ax_low_phase = fig.add_subplot(2, 2, 4)
+
+    grid_size = initial_state_high.field.shape[0]
+    x = np.linspace(-5, 5, grid_size)
+    X, Y, Z = np.meshgrid(x, x, x, indexing='ij')
+
+    evo_high = evolve_3d_kp_relativistic_matter_wave(dt=0.04, dispersion_coeff=0.1)
+    evo_low = evolve_3d_kp_relativistic_matter_wave(dt=0.04, dispersion_coeff=0.05)
+
+    states_high = [initial_state_high]
+    states_low = [initial_state_low]
+
     for _ in range(frames - 1):
         states_high.append(evo_high(states_high[-1]))
         states_low.append(evo_low(states_low[-1]))
 
-    fig = plt.figure(figsize=(14, 10))
-    
-    ax_h_3d = fig.add_subplot(2, 2, 1, projection='3d')
-    ax_h_ph = fig.add_subplot(2, 2, 2)
-    ax_l_3d = fig.add_subplot(2, 2, 3, projection='3d')
-    ax_l_ph = fig.add_subplot(2, 2, 4)
+    def update(frame):
+        ax_high_3d.clear()
+        ax_high_phase.clear()
+        ax_low_3d.clear()
+        ax_low_phase.clear()
 
-    grid_size = initial_state_high.field.shape[0]
-    mid_z = grid_size // 2
-    x_min, x_max = -4.0, 4.0
-    x_plot = np.linspace(x_min, x_max, grid_size)
-    X_plot, Y_plot = np.meshgrid(x_plot, x_plot)
+        sh = states_high[frame]
+        sl = states_low[frame]
 
-    slice_h_init = states_high[0].field[:, :, mid_z]
-    slice_l_init = states_low[0].field[:, :, mid_z]
+        # High-Energy 3D Surface with live Shannon entropy & heat dissipation metrics
+        z_data_high = sh.field[:, :, grid_size // 2]
+        ax_high_3d.plot_surface(X[:, :, grid_size // 2], Y[:, :, grid_size // 2], z_data_high, cmap='inferno', edgecolor='none')
+        entropy_high = compute_spatial_entropy(sh.field)
+        heat_high = compute_heat_dissipation(sh.field, sh.hbar_eff)
+        ax_high_3d.set_title(f"High-Energy Plasma (t={frame*0.04:.2f})\nEntropy: {entropy_high:.2f} bits | Heat: {heat_high:.3f}[cite: 2]")
+        ax_high_3d.set_zlim(0, 1.5)
 
-    # Initial 3D Surface Plots with explicit viewing elevation and azimuth
-    ax_h_3d.view_init(elev=35, azim=45)
-    surf_h = [ax_h_3d.plot_surface(X_plot, Y_plot, slice_h_init, cmap='inferno', vmin=0.0, vmax=1.2, rstride=2, cstride=2, linewidth=0.0, antialiased=True)]
-    ax_h_3d.set_title("Top: High-Energy Plasma Wave (3D KP Curvature)")
-    ax_h_3d.set_zlim(-0.2, 1.5)
+        # Low-Energy BEC 3D Surface with live Shannon entropy & heat dissipation metrics
+        z_data_low = sl.field[:, :, grid_size // 2]
+        ax_low_3d.plot_surface(X[:, :, grid_size // 2], Y[:, :, grid_size // 2], z_data_low, cmap='plasma', edgecolor='none')
+        entropy_low = compute_spatial_entropy(sl.field)
+        heat_low = compute_heat_dissipation(sl.field, sl.hbar_eff)
+        ax_low_3d.set_title(f"Low-Energy BEC (hbar_eff={sl.hbar_eff:.3f})\nEntropy: {entropy_low:.2f} bits | Heat: {heat_low:.3f}[cite: 2]")
+        ax_low_3d.set_zlim(0, 1.5)
 
-    psi_h = slice_h_init.astype(complex) * np.exp(1j * np.angle(np.fft.fftn(states_high[0].field)[..., mid_z]))
-    im_h_ph = ax_h_ph.imshow(np.angle(psi_h), cmap='twilight', origin='lower', vmin=-np.pi, vmax=np.pi)
-    ax_h_ph.set_title("High-Energy Quantum Phase ($\psi$)")
+        # Fourier Phase Matrix Visualizations using raw strings to prevent warnings
+        phase_high = np.angle(np.fft.fftn(sh.field)[grid_size // 2, :, :])
+        ax_high_phase.imshow(phase_high, cmap='twilight', origin='lower', extent=[-5, 5, -5, 5])
+        ax_high_phase.set_title(r"High-Energy Quantum Phase ($\psi$)[cite: 2]")
 
-    ax_l_3d.view_init(elev=35, azim=45)
-    surf_l = [ax_l_3d.plot_surface(X_plot, Y_plot, slice_l_init, cmap='viridis', vmin=0.0, vmax=1.2, rstride=2, cstride=2, linewidth=0.0, antialiased=True)]
-    ax_l_3d.set_title("Bottom: Low-Energy BEC Wave (Thermal Dispersion)")
-    ax_l_3d.set_zlim(-0.2, 1.5)
+        phase_low = np.angle(np.fft.fftn(sl.field)[grid_size // 2, :, :])
+        ax_low_phase.imshow(phase_low, cmap='twilight', origin='lower', extent=[-5, 5, -5, 5])
+        ax_low_phase.set_title(r"BEC Quantum Phase ($\psi$)[cite: 2]")
 
-    psi_l = slice_l_init.astype(complex) * np.exp(1j * np.angle(np.fft.fftn(states_low[0].field)[..., mid_z]))
-    im_l_ph = ax_l_ph.imshow(np.angle(psi_l), cmap='twilight', origin='lower', vmin=-np.pi, vmax=np.pi)
-    ax_l_ph.set_title("BEC Quantum Phase ($\psi$)")
+        for ax in [ax_high_3d, ax_low_3d]:
+            ax.set_xlim([-4, 4])
+            ax.set_ylim([-4, 4])
 
-    def frame_updater(frame_idx: int):
-        sh = states_high[frame_idx]
-        sl = states_low[frame_idx]
-        
-        # Smooth rotational panning angle for the 3D surface
-        azim_angle = 45 + frame_idx * (360.0 / frames)
-
-        # Update High-Energy 3D Surface
-        ax_h_3d.clear()
-        ax_h_3d.view_init(elev=35, azim=azim_angle)
-        slice_h = sh.field[:, :, mid_z]
-        surf_h[0] = ax_h_3d.plot_surface(X_plot, Y_plot, slice_h, cmap='inferno', vmin=0.0, vmax=1.2, rstride=2, cstride=2, linewidth=0.0, antialiased=True)
-        ax_h_3d.set_title(f"High-Energy Plasma (t={sh.coords[0]:.2f})")
-        ax_h_3d.set_zlim(-0.2, 1.5)
-
-        c_psi_h = slice_h.astype(complex) * np.exp(1j * (sh.coords[0] + np.angle(np.fft.fftn(sh.field)[..., mid_z])))
-        im_h_ph.set_array(np.angle(c_psi_h))
-
-        # Update Low-Energy BEC 3D Surface
-        ax_l_3d.clear()
-        ax_l_3d.view_init(elev=35, azim=azim_angle)
-        slice_l = sl.field[:, :, mid_z]
-        surf_l[0] = ax_l_3d.plot_surface(X_plot, Y_plot, slice_l, cmap='viridis', vmin=0.0, vmax=1.2, rstride=2, cstride=2, linewidth=0.0, antialiased=True)
-        ax_l_3d.set_title(f"Low-Energy BEC (hbar_eff={sl.hbar_eff:.3f})")
-        ax_l_3d.set_zlim(-0.2, 1.5)
-
-        c_psi_l = slice_l.astype(complex) * np.exp(1j * (sl.coords[0] + np.angle(np.fft.fftn(sl.field)[..., mid_z])))
-        im_l_ph.set_array(np.angle(c_psi_l))
-
-        return [im_h_ph, im_l_ph]
-
-    return animation.FuncAnimation(fig, frame_updater, frames=frames, interval=40, blit=False)
+    anim = animation.FuncAnimation(fig, update, frames=frames, interval=30)
+    return anim

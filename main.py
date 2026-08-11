@@ -5,7 +5,6 @@ from core.morphisms import (
     apply_full_gr_tensor_transformation,
     create_3d_rectangular_soliton_profile
 )
-from pipeline import compose
 from visualization.visualizer import create_four_panel_3d_animation
 import matplotlib.pyplot as plt
 
@@ -54,7 +53,7 @@ if __name__ == "__main__":
     print(f"High-Energy Plasma Transformed Coords: {transformed_high.coords}")
     print(f"Low-Energy BEC Transformed Coords: {transformed_low.coords}")
 
-    # 4. Generate 4-panel animation with rotating 3D surface projections and quantum phase views
+    # 4. Generate 4-panel animation with rotating 3D surface projections and live Shannon entropy measures
     anim = create_four_panel_3d_animation(
         initial_state_high=transformed_high,
         initial_state_low=transformed_low,
@@ -67,6 +66,6 @@ if __name__ == "__main__":
     anim.save(output_filename, writer="pillow", fps=30)
     print("Export complete!")
 
-    # 6. Display the interactive plot window
+    # 6. Display the interactive plot window safely
     plt.tight_layout()
     plt.show()
